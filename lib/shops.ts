@@ -16,10 +16,12 @@ export class ConnectError extends Error {
 
 const now = () => Math.floor(Date.now() / 1000);
 const sha = (s: string) => createHash("sha256").update(s).digest();
-const callback = () => `${process.env.APP_URL}/etsy/callback`;
+/** The app's public address. Render supplies RENDER_EXTERNAL_URL, so APP_URL is only for other hosts or a custom domain. */
+export const appUrl = () => process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "";
+const callback = () => `${appUrl()}/etsy/callback`;
 
 export const connectionReady = () =>
-  Boolean(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET && process.env.APP_URL && (process.env.TOKEN_KEY?.length ?? 0) >= 32);
+  Boolean(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET && appUrl() && (process.env.TOKEN_KEY?.length ?? 0) >= 32);
 
 // --- Tokens at rest. `owner` ties each value to its row, so one cannot be copied to another. ---
 

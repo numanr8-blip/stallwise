@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { hasAccepted } from "./accounts.ts";
@@ -11,6 +11,12 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const now = () => Math.floor(Date.now() / 1000);
 
 export type User = { id: number; email: string; plan: PlanId };
+
+/** With SIGNUP_CODE set, only someone who knows it can create an account. */
+export function signupAllowed(code: string) {
+  const want = process.env.SIGNUP_CODE;
+  return !want || timingSafeEqual(Buffer.from(sha(code)), Buffer.from(sha(want)));
+}
 
 export async function startSession(userId: number) {
   const token = randomBytes(32).toString("base64url");

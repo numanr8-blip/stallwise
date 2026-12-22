@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { acceptTerms, deleteAccount } from "../lib/accounts.ts";
-import { currentUser, endSession, requireUser, startSession } from "../lib/auth.ts";
+import { currentUser, endSession, requireUser, signupAllowed, startSession } from "../lib/auth.ts";
 import { PLANS } from "../lib/config.ts";
 import { db } from "../lib/db.ts";
 import { LISTING_STATES } from "../lib/etsy.ts";
@@ -41,6 +41,7 @@ export async function signup(_: State<null>, f: FormData): Promise<State<null>> 
   const password = text(f, "password", 500);
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Enter a valid email address." };
   if (password.length < 10) return { error: "Use a password of at least 10 characters." };
+  if (!signupAllowed(text(f, "code").trim())) return { error: "That signup code is wrong." };
   if (f.get("agree") !== "on") return { error: "Tick the box to accept the terms and privacy policy." };
   const added = db().prepare("insert into users (email, password, created_at) values (?, ?, ?) on conflict (email) do nothing")
     .run(email, await hashPassword(password), now());

@@ -1,0 +1,21 @@
+# Hosting on Render: one small server and a 1 GB disk for the database.
+# ANTHROPIC_API_KEY and the Etsy keys are added later in the Render dashboard, under Environment.
+services:
+  - type: web
+    name: stallwise
+    runtime: node
+    plan: 0.5c-512mb
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_PATH
+        value: /var/data/stallwise.db
+      - key: SIGNUP_CODE
+        generateValue: true
+      - key: TOKEN_KEY
+        generateValue: true

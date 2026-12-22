@@ -21,6 +21,14 @@ With no keys it runs on invented data, labelled as sample data everywhere it app
 
 Tests: `npm test`. Types: `npm run typecheck`.
 
+## Put it online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/numanr8-blip/stallwise)
+
+`render.yaml` sets up a paid server with a disk. Signup is locked: find `SIGNUP_CODE` on the service's
+Environment page in Render and enter it when you create your account. Add API keys on the same page.
+`APP_URL` defaults to the Render address, so set it only for a custom domain.
+
 ## Where things are
 
 - `lib/scoring.ts`: demand, difficulty and opportunity formulas
