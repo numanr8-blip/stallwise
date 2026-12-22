@@ -16,6 +16,7 @@ With no keys it runs on invented data, labelled as sample data everywhere it app
 | Setting | Turns on |
 | --- | --- |
 | `ETSY_KEYSTRING`, `ETSY_SHARED_SECRET` | Real keyword, listing and shop data |
+| the two above, plus `APP_URL` and `TOKEN_KEY` | Sellers connecting their own shop |
 | `ANTHROPIC_API_KEY` | The listing writer |
 
 Tests: `npm test`. Types: `npm run typecheck`.
@@ -25,12 +26,20 @@ Tests: `npm test`. Types: `npm run typecheck`.
 - `lib/scoring.ts`: demand, difficulty and opportunity formulas
 - `lib/grade.ts`: the A to F listing rules
 - `lib/etsy.ts`: Etsy client (4 requests a second, retries short rate-limit waits)
+- `lib/shops.ts`: connecting a seller's shop, encrypted tokens, refresh
 - `lib/writer.ts`: Claude prompt and output checks
 - `lib/usage.ts`: daily limits per plan
 - `app/actions.ts`: every server action
 
 Data is in one SQLite file, so host it on a server with a persistent disk.
 Serverless hosts such as Vercel need `lib/db.ts` moved to Postgres first.
+
+## Connecting shops
+
+The app asks Etsy for `shops_r` and `listings_r` only, so it can read a shop and its unpublished listings
+and can change nothing. Register `APP_URL/etsy/callback` exactly on the Etsy app page; Etsy requires https.
+Sign-ins are encrypted with `TOKEN_KEY` and deleted when a seller disconnects. Etsy ends a sign-in after
+90 days without use, and the seller then has to connect again. Token refresh assumes a single server process.
 
 ## Before launch: Etsy's API terms
 
@@ -48,5 +57,5 @@ Read https://www.etsy.com/legal/api in full. The points that shape this product:
 
 ## Not built yet
 
-Connecting a seller's shop (Etsy OAuth), revenue analytics, payments, password reset and email verification,
+Revenue analytics (needs the extra `transactions_r` permission, so sellers would reconnect), payments, password reset and email verification,
 niche and product ideas, brand and logo tools, bulk keywords, review insights.

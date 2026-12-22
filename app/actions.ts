@@ -4,11 +4,13 @@ import { redirect } from "next/navigation";
 import { endSession, requireUser, startSession } from "../lib/auth.ts";
 import { PLANS } from "../lib/config.ts";
 import { db } from "../lib/db.ts";
+import { LISTING_STATES } from "../lib/etsy.ts";
 import { gradeListing, type Grade } from "../lib/grade.ts";
 import { cached, market } from "../lib/market.ts";
 import { checkPassword, hashPassword } from "../lib/password.ts";
 import { keywordReport, type KeywordReport } from "../lib/scoring.ts";
 import { shopReport, type ShopReport } from "../lib/shop-report.ts";
+import { beginConnection, connectionReady, ownShopListings, removeShop } from "../lib/shops.ts";
 import { listingId, normaliseKeyword, shopName, splitTags } from "../lib/tags.ts";
 import { UserError } from "../lib/types.ts";
 import { metered } from "../lib/usage.ts";
@@ -146,6 +148,30 @@ export async function lookupShop(_: State<ShopReport & { live: boolean }>, f: Fo
     const report = await metered(db(), user, "shop", () =>
       cached(`shop:${name.toLowerCase()}`, async () => { const r = await market().shop(name); return shopReport(r.shop, r.listings); }));
     return { ...report, live: market().live };
+  });
+}
+
+export async function connectShop() {
+  const user = await requireUser();
+  const url = connectionReady() ? beginConnection(db(), user.id) : "/app/my-shops";
+  redirect(url);
+}
+
+export async function disconnectShop(f: FormData) {
+  const user = await requireUser();
+  removeShop(db(), user.id, Number(f.get("shop")));
+  revalidatePath("/app/my-shops");
+}
+
+export async function gradeMyShop(_: State<ShopReport>, f: FormData): Promise<State<ShopReport>> {
+  const user = await requireUser();
+  return run(async () => {
+    const state = LISTING_STATES.find((s) => s === f.get("state")) ?? "active";
+    // Private listings, so this result is never cached.
+    return metered(db(), user, "shop", async () => {
+      const { shop, listings, total } = await ownShopListings(db(), user.id, Number(f.get("shop")), state);
+      return shopReport(shop, listings, total);
+    });
   });
 }
 

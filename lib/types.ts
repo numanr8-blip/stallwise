@@ -38,3 +38,8 @@ export interface MarketSource {
 
 /** An error whose message is safe and useful to show to the person using the app. */
 export class UserError extends Error {}
+
+/** Etsy no longer accepts a seller's sign-in, so they have to connect the shop again. */
+export class ReconnectError extends UserError {
+  constructor() { super("Etsy no longer accepts this shop's connection. Connect it again to continue."); }
+}

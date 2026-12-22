@@ -1,7 +1,10 @@
-import { UserError, type Listing, type MarketSource, type SearchResult, type Shop } from "./types.ts";
+import { ReconnectError, UserError, type Listing, type MarketSource, type SearchResult, type Shop } from "./types.ts";
 
 const BASE = "https://openapi.etsy.com/v3/application";
 const GAP_MS = 250; // at most 4 requests a second from this process
+
+export const LISTING_STATES = ["active", "draft", "inactive", "expired", "sold_out"] as const;
+export type ListingState = (typeof LISTING_STATES)[number];
 
 type Money = { amount: number; divisor: number; currency_code: string } | null;
 type RawListing = {
@@ -55,7 +58,7 @@ export class EtsySource implements MarketSource {
     this.fetcher = fetcher;
   }
 
-  private async get<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+  private async get<T>(path: string, params: Record<string, string | number> = {}, token?: string): Promise<T> {
     const url = new URL(BASE + path);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
     for (let attempt = 0; ; attempt++) {
@@ -66,7 +69,7 @@ export class EtsySource implements MarketSource {
 
       let res: Response;
       try {
-        res = await this.fetcher(url, { headers: { "x-api-key": this.key }, signal: AbortSignal.timeout(15_000), cache: "no-store" });
+        res = await this.fetcher(url, { headers: { "x-api-key": this.key, ...(token && { authorization: `Bearer ${token}` }) }, signal: AbortSignal.timeout(15_000), cache: "no-store" });
       } catch (e) {
         console.error("Etsy request failed", path, e);
         throw new UserError("Could not reach Etsy. Try again in a minute.");
@@ -79,6 +82,7 @@ export class EtsySource implements MarketSource {
         throw new UserError("Etsy's request limit has been reached. Try again later.");
       }
       if (res.status === 404) throw new UserError("Etsy could not find that. Check the link or name.");
+      if (res.status === 401 && token) throw new ReconnectError();
       console.error("Etsy error", res.status, path, (await res.text()).slice(0, 300));
       if (res.status === 401 || res.status === 403) throw new UserError("Etsy rejected this app's API key. Check the key and its approval status.");
       throw new UserError("Etsy returned an error. Try again in a minute.");
@@ -110,5 +114,25 @@ export class EtsySource implements MarketSource {
     if (!match) throw new UserError(`No Etsy shop is named "${name}". Enter the exact name from its Etsy link.`);
     const r = await this.get<{ results: RawListing[] }>(`/shops/${match.shop_id}/listings/active`, { limit: 100 });
     return { shop: toShop(match), listings: await this.details(r.results) };
+  }
+
+  // --- Calls made with a seller's own sign-in. Never put these results in the shared cache. ---
+
+  async ownShop(token: string): Promise<Shop | null> {
+    const me = await this.get<{ user_id: number; shop_id?: number | null }>("/users/me", {}, token);
+    return me.shop_id ? toShop(await this.get<RawShop>(`/shops/${me.shop_id}`)) : null;
+  }
+
+  async ownListings(token: string, shopId: number, state: ListingState, max = 500) {
+    const listings: Listing[] = [];
+    let total = 0;
+    while (listings.length < max) {
+      const page = await this.get<{ count: number; results: RawListing[] }>(
+        `/shops/${shopId}/listings`, { state, limit: 100, offset: listings.length, includes: "Images,Videos" }, token);
+      total = page.count;
+      listings.push(...page.results.map(toListing));
+      if (page.results.length < 100) break;
+    }
+    return { total, listings };
   }
 }

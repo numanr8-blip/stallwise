@@ -9,11 +9,11 @@ export type Tool = "keywords" | "listing" | "shop" | "optimize";
 export type PlanId = "free" | "basic" | "standard" | "pro";
 
 // Daily allowance per tool. Paid plans exist here but there is no checkout yet.
-export const PLANS: Record<PlanId, { name: string; limits: Record<Tool, number>; saved: number }> = {
-  free: { name: "Free", limits: { keywords: 5, listing: 20, shop: 5, optimize: 2 }, saved: 10 },
-  basic: { name: "Basic", limits: { keywords: 100, listing: 100, shop: 100, optimize: 4 }, saved: 50 },
-  standard: { name: "Standard", limits: { keywords: 200, listing: 200, shop: 200, optimize: 8 }, saved: 150 },
-  pro: { name: "Pro", limits: { keywords: 400, listing: 400, shop: 400, optimize: 15 }, saved: 500 },
+export const PLANS: Record<PlanId, { name: string; limits: Record<Tool, number>; saved: number; shops: number }> = {
+  free: { name: "Free", limits: { keywords: 5, listing: 20, shop: 5, optimize: 2 }, saved: 10, shops: 2 },
+  basic: { name: "Basic", limits: { keywords: 100, listing: 100, shop: 100, optimize: 4 }, saved: 50, shops: 10 },
+  standard: { name: "Standard", limits: { keywords: 200, listing: 200, shop: 200, optimize: 8 }, saved: 150, shops: 20 },
+  pro: { name: "Pro", limits: { keywords: 400, listing: 400, shop: 400, optimize: 15 }, saved: 500, shops: 100 },
 };
 
 export const TOOL_LABEL: Record<Tool, string> = {

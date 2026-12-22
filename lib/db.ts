@@ -17,6 +17,13 @@ const SCHEMA = `
     user_id integer not null references users(id) on delete cascade, keyword text not null,
     demand integer, difficulty integer not null, opportunity integer, total integer not null,
     live integer not null, saved_at integer not null, primary key (user_id, keyword));
+  create table if not exists oauth_states (
+    state_hash text primary key, user_id integer not null references users(id) on delete cascade,
+    verifier text not null, expires_at integer not null);
+  create table if not exists connected_shops (
+    user_id integer not null references users(id) on delete cascade, shop_id integer not null, name text not null,
+    access_token text not null, refresh_token text not null, expires_at integer not null,
+    needs_reconnect integer not null default 0, connected_at integer not null, primary key (user_id, shop_id));
   create table if not exists cache (key text primary key, value text not null, expires_at integer not null);
 `;
 
