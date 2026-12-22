@@ -1,1 +1,52 @@
-# stallwise
+# Stallwise
+
+Keyword research, listing grades, shop analysis and AI listing copy for Etsy sellers.
+"Stallwise" is a working name. Change it in `lib/config.ts`.
+
+## Run it
+
+Needs Node 22.13 or later.
+
+    npm install
+    cp .env.example .env.local
+    npm run dev
+
+With no keys it runs on invented data, labelled as sample data everywhere it appears.
+
+| Setting | Turns on |
+| --- | --- |
+| `ETSY_KEYSTRING`, `ETSY_SHARED_SECRET` | Real keyword, listing and shop data |
+| `ANTHROPIC_API_KEY` | The listing writer |
+
+Tests: `npm test`. Types: `npm run typecheck`.
+
+## Where things are
+
+- `lib/scoring.ts`: demand, difficulty and opportunity formulas
+- `lib/grade.ts`: the A to F listing rules
+- `lib/etsy.ts`: Etsy client (4 requests a second, retries short rate-limit waits)
+- `lib/writer.ts`: Claude prompt and output checks
+- `lib/usage.ts`: daily limits per plan
+- `app/actions.ts`: every server action
+
+Data is in one SQLite file, so host it on a server with a persistent disk.
+Serverless hosts such as Vercel need `lib/db.ts` moved to Postgres first.
+
+## Before launch: Etsy's API terms
+
+Read https://www.etsy.com/legal/api in full. The points that shape this product:
+
+- Etsy must approve the app's purpose before the key works, and commercial use is requested separately.
+- Section 5, item 25 forbids using the API to collect Etsy content "for purposes of analytics" without
+  written authorisation. The keyword finder and shop analyser plausibly fall under this. Ask developer@etsy.com.
+- Item 24 forbids automated analysis or scraping of Etsy data without written authorisation.
+- Items 15 and 16 restrict marketing messages and order messages to Etsy members, so buyer email and
+  follow-up features are left out.
+- Listing content may be shown for at most 6 hours. The cache here lasts 1 hour. Saved keywords keep scores only.
+- You need user terms with Etsy's warranty disclaimer, a privacy policy and a monitored support email.
+  None of these are written yet.
+
+## Not built yet
+
+Connecting a seller's shop (Etsy OAuth), revenue analytics, payments, password reset and email verification,
+niche and product ideas, brand and logo tools, bulk keywords, review insights.

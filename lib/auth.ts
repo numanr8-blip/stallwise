@@ -1,0 +1,41 @@
+import { createHash, randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import type { PlanId } from "./config.ts";
+import { db } from "./db.ts";
+
+const COOKIE = "session";
+const DAYS = 30;
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const now = () => Math.floor(Date.now() / 1000);
+
+export type User = { id: number; email: string; plan: PlanId };
+
+export async function startSession(userId: number) {
+  const token = randomBytes(32).toString("base64url");
+  db().prepare("delete from sessions where expires_at < ?").run(now());
+  db().prepare("insert into sessions values (?, ?, ?)").run(sha(token), userId, now() + DAYS * 86_400);
+  (await cookies()).set(COOKIE, token, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: DAYS * 86_400,
+  });
+}
+
+export async function endSession() {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value;
+  if (token) db().prepare("delete from sessions where token_hash = ?").run(sha(token));
+  jar.delete(COOKIE);
+}
+
+export async function currentUser(): Promise<User | null> {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const row = db().prepare(
+    "select u.id, u.email, u.plan from sessions s join users u on u.id = s.user_id where s.token_hash = ? and s.expires_at > ?",
+  ).get(sha(token), now());
+  return row ? { id: row.id as number, email: row.email as string, plan: row.plan as PlanId } : null;
+}
+
+export async function requireUser(): Promise<User> {
+  return (await currentUser()) ?? redirect("/login");
+}
