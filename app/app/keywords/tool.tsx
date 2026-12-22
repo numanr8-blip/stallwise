@@ -4,7 +4,7 @@ import { ToolForm } from "../../../components/tool-form.tsx";
 import { count, money, SampleTag, Scores } from "../../../components/ui.tsx";
 import { saveKeyword, searchKeyword, type KeywordResult } from "../../actions.ts";
 
-function Save({ keyword, saved }: { keyword: string; saved: boolean }) {
+export function Save({ keyword, saved }: { keyword: string; saved: boolean }) {
   const [done, setDone] = useState(saved);
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
@@ -15,7 +15,7 @@ function Save({ keyword, saved }: { keyword: string; saved: boolean }) {
     setError(r.error);
     if (r.data) setDone(true);
   });
-  return <div><button className="btn quiet small" disabled={done || pending} onClick={save}>{done ? "Saved" : "Save keyword"}</button>{error && <p className="error">{error}</p>}</div>;
+  return <div><button className="btn quiet small" disabled={done || pending} aria-label={`${done ? "Saved" : "Save"} ${keyword}`} onClick={save}>{done ? "Saved" : "Save keyword"}</button>{error && <p className="error">{error}</p>}</div>;
 }
 
 function Report({ r }: { r: KeywordResult }) {

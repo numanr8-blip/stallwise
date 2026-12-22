@@ -46,6 +46,7 @@ Environment page in Render and enter it when you create your account. Add API ke
 
 - `lib/scoring.ts`: demand, difficulty and opportunity formulas
 - `lib/grade.ts`: the A to F listing rules
+- `lib/bulk.ts`, `lib/names.ts`, `lib/policy.ts`: bulk clean-up, shop names and shop policy, all run in the browser
 - `lib/etsy.ts`: Etsy client (4 requests a second, retries short rate-limit waits)
 - `lib/shops.ts`: connecting a seller's shop, encrypted tokens, refresh
 - `lib/writer.ts`: Claude prompt and output checks
@@ -92,4 +93,4 @@ hosting provider and its backup period, and a data processing agreement with sel
 ## Not built yet
 
 Revenue analytics (needs the extra `transactions_r` permission, so sellers would reconnect), payments, password reset and email verification,
-niche and product ideas, brand and logo tools, bulk keywords, review insights.
+niche and product ideas, brand and logo tools, review insights.

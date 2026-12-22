@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="account"><Link href="/app/account">{user.email}</Link><form action={logout}><button className="btn quiet small">Log out</button></form></div>
       </aside>
       <main className="main">
-        {!isLive() && <p className="banner"><strong>Sample data.</strong> Keyword, listing link and shop results are invented until an Etsy API key is added. Draft grading and the profit calculator are real.</p>}
+        {!isLive() && <p className="banner"><strong>Sample data.</strong> Keyword scores, listing links and shop results are invented until an Etsy API key is added. The other tools do not use sample data.</p>}
         {children}
         <Footer />
       </main>

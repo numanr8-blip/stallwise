@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { acceptTerms, deleteAccount } from "../lib/accounts.ts";
 import { currentUser, endSession, requireUser, signupAllowed, startSession } from "../lib/auth.ts";
+import { cleanKeywords, SCORE_BATCH } from "../lib/bulk.ts";
 import { PLANS } from "../lib/config.ts";
 import { db } from "../lib/db.ts";
 import { LISTING_STATES } from "../lib/etsy.ts";
@@ -127,6 +128,32 @@ export async function saveKeyword(_: State<true>, f: FormData): Promise<State<tr
     await db().run("insert or replace into saved_keywords values (?, ?, ?, ?, ?, ?, ?, ?)",
       user.id, keyword, r.demand, r.difficulty, r.opportunity, r.total, market().live ? 1 : 0, now());
     return true as const;
+  });
+}
+
+export type BulkScore = Pick<KeywordReport, "keyword" | "demand" | "difficulty" | "opportunity" | "total"> & { saved: boolean };
+export type BulkScores = { scores: BulkScore[]; live: boolean; stopped?: string };
+
+/** Scores up to SCORE_BATCH keywords. Keeps what it has if the allowance runs out or Etsy fails part way. */
+export async function scoreKeywords(keywords: string[]): Promise<State<BulkScores>> {
+  const user = await requireUser();
+  return run(async () => {
+    const list = cleanKeywords(Array.isArray(keywords) ? keywords.slice(0, SCORE_BATCH).join("\n").slice(0, 5000) : "").rows.slice(0, SCORE_BATCH);
+    if (!list.length) throw new UserError("Add some keywords first.");
+    const saved = new Set((await db().all("select keyword from saved_keywords where user_id = ?", user.id)).map((r) => r.keyword));
+    const scores: BulkScore[] = [];
+    let stopped: string | undefined;
+    for (const { keyword } of list) {
+      try {
+        const { demand, difficulty, opportunity, total } = await metered(db(), user, "keywords", () => research(keyword));
+        scores.push({ keyword, demand, difficulty, opportunity, total, saved: saved.has(keyword) });
+      } catch (e) {
+        if (!scores.length || !(e instanceof UserError)) throw e;
+        stopped = `Scored ${scores.length} of ${list.length}. ${e.message}`;
+        break;
+      }
+    }
+    return { scores, live: market().live, stopped };
   });
 }
 
