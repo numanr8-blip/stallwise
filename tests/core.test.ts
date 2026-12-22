@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { freshDb } from "./fresh.ts";
 import { PLANS } from "../lib/config.ts";
-import { openDb } from "../lib/db.ts";
 import { EtsySource } from "../lib/etsy.ts";
 import { DEFAULT_FEES, profit } from "../lib/fees.ts";
 import { gradeListing } from "../lib/grade.ts";
@@ -86,14 +86,14 @@ test("profit, and selling at break-even nets zero", () => {
 });
 
 test("metering stops at the limit, holds under parallel calls, refunds failures", async () => {
-  const db = openDb(":memory:");
-  db.prepare("insert into users values (1, 'a@b.co', 'x', 'free', 0)").run();
+  const db = await freshDb();
+  await db.run("insert into users values (1, 'a@b.co', 'x', 'free', 0)");
   const user = { id: 1, plan: "free" as const }, limit = PLANS.free.limits.shop;
   await assert.rejects(metered(db, user, "shop", async () => { throw new Error("boom"); }), /boom/);
-  assert.equal(usedToday(db, 1, "shop"), 0);
+  assert.equal(await usedToday(db, 1, "shop"), 0);
   const r = await Promise.allSettled(Array.from({ length: limit + 3 }, () => metered(db, user, "shop", async () => 1)));
   assert.equal(r.filter((x) => x.status === "fulfilled").length, limit);
-  assert.equal(usedToday(db, 1, "shop"), limit);
+  assert.equal(await usedToday(db, 1, "shop"), limit);
 });
 
 test("passwords", async () => {

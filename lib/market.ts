@@ -15,10 +15,10 @@ const TTL = 3600;
 export async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   if (!market().live) return load();
   const now = Math.floor(Date.now() / 1000);
-  db().prepare("delete from cache where expires_at <= ?").run(now);
-  const hit = db().prepare("select value from cache where key = ?").get(key);
+  await db().run("delete from cache where expires_at <= ?", now);
+  const hit = await db().get("select value from cache where key = ?", key);
   if (hit) return JSON.parse(hit.value as string) as T;
   const value = await load();
-  db().prepare("insert or replace into cache values (?, ?, ?)").run(key, JSON.stringify(value), now + TTL);
+  await db().run("insert or replace into cache values (?, ?, ?)", key, JSON.stringify(value), now + TTL);
   return value;
 }

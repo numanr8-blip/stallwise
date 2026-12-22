@@ -41,13 +41,14 @@ export async function signup(_: State<null>, f: FormData): Promise<State<null>> 
   const password = text(f, "password", 500);
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Enter a valid email address." };
   if (password.length < 10) return { error: "Use a password of at least 10 characters." };
+  if (process.env.VERCEL && !process.env.SIGNUP_CODE) return { error: "Signup is closed until SIGNUP_CODE is set on the server." };
   if (!signupAllowed(text(f, "code").trim())) return { error: "That signup code is wrong." };
   if (f.get("agree") !== "on") return { error: "Tick the box to accept the terms and privacy policy." };
-  const added = db().prepare("insert into users (email, password, created_at) values (?, ?, ?) on conflict (email) do nothing")
-    .run(email, await hashPassword(password), now());
-  if (!added.changes) return { error: "That email already has an account. Log in instead." };
-  acceptTerms(db(), Number(added.lastInsertRowid));
-  await startSession(Number(added.lastInsertRowid));
+  const added = await db().get("insert into users (email, password, plan, created_at) values (?, ?, ?, ?) on conflict (email) do nothing returning id",
+    email, await hashPassword(password), process.env.SIGNUP_CODE ? "pro" : "free", now()); // a private app has no one to upsell
+  if (!added) return { error: "That email already has an account. Log in instead." };
+  await acceptTerms(db(), added.id as number);
+  await startSession(added.id as number);
   redirect("/app/keywords");
 }
 
@@ -56,14 +57,14 @@ const DUMMY = hashPassword("no such user");
 export async function login(_: State<null>, f: FormData): Promise<State<null>> {
   const email = text(f, "email").trim().toLowerCase();
   const since = now() - 900;
-  db().prepare("delete from login_failures where at < ?").run(since);
-  const failures = db().prepare("select count(*) n from login_failures where email = ?").get(email)!.n as number;
+  await db().run("delete from login_failures where at < ?", since);
+  const failures = (await db().get("select count(*) n from login_failures where email = ?", email))!.n as number;
   if (failures >= 10) return { error: "Too many attempts. Wait 15 minutes and try again." };
-  const user = db().prepare("select id, password from users where email = ?").get(email);
+  const user = await db().get("select id, password from users where email = ?", email);
   // Hash either way, so response time does not reveal which emails exist.
   const ok = await checkPassword(text(f, "password", 500), (user?.password as string | undefined) ?? (await DUMMY));
   if (!user || !ok) {
-    db().prepare("insert into login_failures values (?, ?)").run(email, now());
+    await db().run("insert into login_failures values (?, ?)", email, now());
     return { error: "Email or password is wrong." };
   }
   await startSession(user.id as number);
@@ -78,16 +79,16 @@ export async function logout() {
 export async function accept(f: FormData) {
   const user = (await currentUser()) ?? redirect("/login");
   if (f.get("agree") !== "on") redirect("/accept");
-  acceptTerms(db(), user.id);
+  await acceptTerms(db(), user.id);
   redirect("/app");
 }
 
 // Uses currentUser, so people who decline new terms can still delete their account.
 export async function removeAccount(_: State<null>, f: FormData): Promise<State<null>> {
   const user = (await currentUser()) ?? redirect("/login");
-  const row = db().prepare("select password from users where id = ?").get(user.id)!;
+  const row = (await db().get("select password from users where id = ?", user.id))!;
   if (!(await checkPassword(text(f, "password", 500), row.password as string))) return { error: "That password is wrong. Nothing was deleted." };
-  deleteAccount(db(), user.id);
+  await deleteAccount(db(), user.id);
   await endSession();
   redirect("/?deleted=1");
 }
@@ -109,7 +110,7 @@ export async function searchKeyword(_: State<KeywordResult>, f: FormData): Promi
   return run(async () => {
     const keyword = readKeyword(f);
     const report = await metered(db(), user, "keywords", () => research(keyword));
-    const saved = Boolean(db().prepare("select 1 from saved_keywords where user_id = ? and keyword = ?").get(user.id, keyword));
+    const saved = Boolean(await db().get("select 1 from saved_keywords where user_id = ? and keyword = ?", user.id, keyword));
     return { ...report, live: market().live, saved };
   });
 }
@@ -118,20 +119,20 @@ export async function saveKeyword(_: State<true>, f: FormData): Promise<State<tr
   const user = await requireUser();
   return run(async () => {
     const keyword = readKeyword(f);
-    const count = db().prepare("select count(*) n from saved_keywords where user_id = ? and keyword <> ?").get(user.id, keyword)!.n as number;
+    const count = (await db().get("select count(*) n from saved_keywords where user_id = ? and keyword <> ?", user.id, keyword))!.n as number;
     const max = PLANS[user.plan].saved;
     if (count >= max) throw new UserError(`Your plan holds ${max} saved keywords. Remove one first.`);
     // Scores come from the server, never from the form.
     const r = await research(keyword);
-    db().prepare("insert or replace into saved_keywords values (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(user.id, keyword, r.demand, r.difficulty, r.opportunity, r.total, market().live ? 1 : 0, now());
+    await db().run("insert or replace into saved_keywords values (?, ?, ?, ?, ?, ?, ?, ?)",
+      user.id, keyword, r.demand, r.difficulty, r.opportunity, r.total, market().live ? 1 : 0, now());
     return true as const;
   });
 }
 
 export async function removeKeyword(f: FormData) {
   const user = await requireUser();
-  db().prepare("delete from saved_keywords where user_id = ? and keyword = ?").run(user.id, text(f, "keyword", 80));
+  await db().run("delete from saved_keywords where user_id = ? and keyword = ?", user.id, text(f, "keyword", 80));
   revalidatePath("/app/saved");
 }
 
@@ -174,13 +175,13 @@ export async function lookupShop(_: State<ShopReport & { live: boolean }>, f: Fo
 
 export async function connectShop() {
   const user = await requireUser();
-  const url = connectionReady() ? beginConnection(db(), user.id) : "/app/my-shops";
+  const url = connectionReady() ? await beginConnection(db(), user.id) : "/app/my-shops";
   redirect(url);
 }
 
 export async function disconnectShop(f: FormData) {
   const user = await requireUser();
-  removeShop(db(), user.id, Number(f.get("shop")));
+  await removeShop(db(), user.id, Number(f.get("shop")));
   revalidatePath("/app/my-shops");
 }
 

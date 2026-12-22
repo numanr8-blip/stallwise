@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test, { beforeEach } from "node:test";
-import { openDb } from "../lib/db.ts";
 import { beginConnection, finishConnection, listShops, ownShopListings, removeShop, seal, unseal } from "../lib/shops.ts";
+import { freshDb } from "./fresh.ts";
 
 Object.assign(process.env, { ETSY_KEYSTRING: "key", ETSY_SHARED_SECRET: "secret", APP_URL: "https://app.test", TOKEN_KEY: "k".repeat(44) });
 
@@ -12,13 +12,16 @@ let refreshes: number, refreshError: string | null, valid: Set<string>, shopId: 
 
 beforeEach(() => { calls = []; refreshes = 0; refreshError = null; valid = new Set(["7.first"]); shopId = 55; listingCount = 2; });
 
-globalThis.fetch = (async (input: URL | string, init: RequestInit = {}) => {
-  const url = new URL(input), body = (init.body as URLSearchParams | undefined) ?? null;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: URL | string | Request, init: RequestInit = {}) => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (!url.hostname.endsWith("etsy.com")) return realFetch(input, init); // a hosted test database
+  const body = (init.body as URLSearchParams | undefined) ?? null;
   const auth = new Headers(init.headers).get("authorization");
   calls.push({ url, auth, body });
   if (url.pathname.endsWith("/oauth/token")) {
     if (body!.get("grant_type") === "authorization_code") return Response.json({ access_token: "7.first", refresh_token: "7.r0", expires_in: 3600 });
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 60));
     if (refreshError) return Response.json({ error: refreshError }, { status: 400 });
     const token = `7.new${++refreshes}`;
     valid.add(token);
@@ -33,21 +36,21 @@ globalThis.fetch = (async (input: URL | string, init: RequestInit = {}) => {
 }) as typeof fetch;
 
 const FREE = { id: 1, plan: "free" as const };
-function setup() {
-  const db = openDb(":memory:");
-  db.exec("insert into users values (1,'a@b.co','x','free',0), (2,'c@d.co','x','free',0)");
+async function setup() {
+  const db = await freshDb();
+  await db.run("insert into users values (1,'a@b.co','x','free',0), (2,'c@d.co','x','free',0)");
   return db;
 }
 const stateOf = (url: string) => new URL(url).searchParams.get("state")!;
 async function connected() {
-  const db = setup();
-  await finishConnection(db, FREE, stateOf(beginConnection(db, 1)), "code");
+  const db = await setup();
+  await finishConnection(db, FREE, stateOf(await beginConnection(db, 1)), "code");
   return db;
 }
 
 test("the Etsy link is read only and its PKCE challenge matches the verifier sent later", async () => {
-  const db = setup();
-  const q = new URL(beginConnection(db, 1)).searchParams;
+  const db = await setup();
+  const q = new URL(await beginConnection(db, 1)).searchParams;
   assert.equal(q.get("scope"), "shops_r listings_r");
   assert.equal(q.get("redirect_uri"), "https://app.test/etsy/callback");
   assert.equal(await finishConnection(db, FREE, q.get("state")!, "code"), "OakAndCo");
@@ -57,20 +60,20 @@ test("the Etsy link is read only and its PKCE challenge matches the verifier sen
 });
 
 test("state works once, only for the user who started, and not after it expires", async () => {
-  const db = setup();
-  const s = stateOf(beginConnection(db, 1));
+  const db = await setup();
+  const s = stateOf(await beginConnection(db, 1));
   await assert.rejects(finishConnection(db, { ...FREE, id: 2 }, s, "c"), /expired/);
   await finishConnection(db, FREE, s, "c");
   await assert.rejects(finishConnection(db, FREE, s, "c"), /expired/);
-  const old = stateOf(beginConnection(db, 1));
-  db.exec("update oauth_states set expires_at = 1");
+  const old = stateOf(await beginConnection(db, 1));
+  await db.run("update oauth_states set expires_at = 1");
   await assert.rejects(finishConnection(db, FREE, old, "c"), /expired/);
-  assert.equal(listShops(db, 2).length, 0);
+  assert.equal((await listShops(db, 2)).length, 0);
 });
 
 test("tokens are encrypted, tied to their row, and tamper-evident", async () => {
   const db = await connected();
-  const row = db.prepare("select * from connected_shops").get()!;
+  const row = (await db.get("select * from connected_shops"))!;
   assert.ok(!JSON.stringify(row).includes("7.first") && !JSON.stringify(row).includes("7.r0"));
   assert.equal(unseal(row.access_token as string, "1:55"), "7.first");
   assert.throws(() => unseal(row.access_token as string, "2:55"));
@@ -80,12 +83,12 @@ test("tokens are encrypted, tied to their row, and tamper-evident", async () => 
 });
 
 test("an account without a shop, and a full plan, are refused", async () => {
-  const db = setup();
+  const db = await setup();
   shopId = null;
-  await assert.rejects(finishConnection(db, FREE, stateOf(beginConnection(db, 1)), "c"), /no-shop/);
+  await assert.rejects(finishConnection(db, FREE, stateOf(await beginConnection(db, 1)), "c"), /no-shop/);
   shopId = 55;
-  db.exec("insert into connected_shops values (1,1,'a','','',0,0,0), (1,2,'b','','',0,0,0)");
-  await assert.rejects(finishConnection(db, FREE, stateOf(beginConnection(db, 1)), "c"), /limit/);
+  await db.run("insert into connected_shops values (1,1,'a','','',0,0,0), (1,2,'b','','',0,0,0)");
+  await assert.rejects(finishConnection(db, FREE, stateOf(await beginConnection(db, 1)), "c"), /limit/);
 });
 
 test("own listings use the seller's token, the chosen state, and every page", async () => {
@@ -100,10 +103,10 @@ test("own listings use the seller's token, the chosen state, and every page", as
 
 test("an expired token is refreshed once, even for parallel requests, and the new pair is stored", async () => {
   const db = await connected();
-  db.exec("update connected_shops set expires_at = 1");
+  await db.run("update connected_shops set expires_at = 1");
   await Promise.all([1, 2, 3].map(() => ownShopListings(db, 1, 55, "active")));
   assert.equal(refreshes, 1);
-  const row = db.prepare("select * from connected_shops").get()!;
+  const row = (await db.get("select * from connected_shops"))!;
   assert.equal(unseal(row.refresh_token as string, "1:55"), "7.r1");
 });
 
@@ -116,20 +119,31 @@ test("a token withdrawn early is refreshed and retried", async () => {
 
 test("only a dead sign-in asks for reconnection, not a temporary error", async () => {
   const db = await connected();
-  db.exec("update connected_shops set expires_at = 1");
+  await db.run("update connected_shops set expires_at = 1");
   refreshError = "server_error";
   await assert.rejects(ownShopListings(db, 1, 55, "active"), /Try again/);
-  assert.equal(listShops(db, 1)[0]!.needsReconnect, false);
+  assert.equal((await listShops(db, 1))[0]!.needsReconnect, false);
   refreshError = "invalid_grant";
   await assert.rejects(ownShopListings(db, 1, 55, "active"), /Connect it again/);
-  assert.equal(listShops(db, 1)[0]!.needsReconnect, true);
+  assert.equal((await listShops(db, 1))[0]!.needsReconnect, true);
 });
 
 test("one user cannot read or remove another user's shop", async () => {
   const db = await connected();
   await assert.rejects(ownShopListings(db, 2, 55, "active"), /not connected/);
-  removeShop(db, 2, 55);
-  assert.equal(listShops(db, 1).length, 1);
-  removeShop(db, 1, 55);
-  assert.equal(listShops(db, 1).length, 0);
+  await removeShop(db, 2, 55);
+  assert.equal((await listShops(db, 1)).length, 1);
+  await removeShop(db, 1, 55);
+  assert.equal((await listShops(db, 1)).length, 0);
+});
+
+test("a refresh that loses to another server uses that server's token instead of dropping the shop", async () => {
+  const db = await connected();
+  await db.run("update connected_shops set expires_at = 1");
+  refreshError = "invalid_grant";
+  const work = ownShopListings(db, 1, 55, "active");
+  while (!calls.some((c) => c.body?.get("grant_type") === "refresh_token")) await new Promise((r) => setTimeout(r, 1));
+  await db.run("update connected_shops set access_token = ?, refresh_token = ?, expires_at = 9999999999", seal("7.first", "1:55"), seal("7.other", "1:55"));
+  assert.equal((await work).listings.length, 2);
+  assert.equal((await listShops(db, 1))[0]!.needsReconnect, false);
 });

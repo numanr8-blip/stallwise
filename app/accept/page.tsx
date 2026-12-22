@@ -10,7 +10,7 @@ import { accept, logout } from "../actions.ts";
 export const metadata = { title: "Updated terms" };
 export default async function Page() {
   const user = (await currentUser()) ?? redirect("/login");
-  if (hasAccepted(db(), user.id)) redirect("/app");
+  if (await hasAccepted(db(), user.id)) redirect("/app");
   return (
     <main className="auth">
       <span className="brand">{APP_NAME}</span>

@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
 import { PLANS, type PlanId } from "./config.ts";
+import type { Db } from "./db.ts";
 import { EtsySource, type ListingState } from "./etsy.ts";
 import { ReconnectError, UserError } from "./types.ts";
 
@@ -16,8 +16,9 @@ export class ConnectError extends Error {
 
 const now = () => Math.floor(Date.now() / 1000);
 const sha = (s: string) => createHash("sha256").update(s).digest();
-/** The app's public address. Render supplies RENDER_EXTERNAL_URL, so APP_URL is only for other hosts or a custom domain. */
-export const appUrl = () => process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "";
+/** The app's public address. Render and Vercel supply theirs, so APP_URL is only for other hosts or a custom domain. */
+export const appUrl = () => process.env.APP_URL || process.env.RENDER_EXTERNAL_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
 const callback = () => `${appUrl()}/etsy/callback`;
 
 export const connectionReady = () =>
@@ -42,11 +43,11 @@ export function unseal(sealed: string, owner: string) {
 // --- OAuth ---
 
 /** Records a single-use state for this user and returns the Etsy page to send them to. */
-export function beginConnection(db: DatabaseSync, userId: number): string {
+export async function beginConnection(db: Db, userId: number): Promise<string> {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
-  db.prepare("delete from oauth_states where expires_at < ?").run(now());
-  db.prepare("insert into oauth_states values (?, ?, ?, ?)").run(sha(state).toString("hex"), userId, verifier, now() + 600);
+  await db.run("delete from oauth_states where expires_at < ?", now());
+  await db.run("insert into oauth_states values (?, ?, ?, ?)", sha(state).toString("hex"), userId, verifier, now() + 600);
   return `${AUTHORIZE}?${new URLSearchParams({
     response_type: "code", client_id: process.env.ETSY_KEYSTRING!, redirect_uri: callback(), scope: SCOPES,
     state, code_challenge: sha(verifier).toString("base64url"), code_challenge_method: "S256",
@@ -77,40 +78,39 @@ const etsy = () => new EtsySource(process.env.ETSY_KEYSTRING!, process.env.ETSY_
 const owner = (userId: number, shopId: number) => `${userId}:${shopId}`;
 
 /** Finishes a connection. Returns the shop's name. */
-export async function finishConnection(db: DatabaseSync, user: { id: number; plan: PlanId }, state: string, code: string): Promise<string> {
+export async function finishConnection(db: Db, user: { id: number; plan: PlanId }, state: string, code: string): Promise<string> {
   // Deleting and reading in one step makes the state single use.
-  const row = db.prepare("delete from oauth_states where state_hash = ? and user_id = ? and expires_at >= ? returning verifier")
-    .get(sha(state).toString("hex"), user.id, now());
+  const row = await db.get("delete from oauth_states where state_hash = ? and user_id = ? and expires_at >= ? returning verifier", sha(state).toString("hex"), user.id, now());
   if (!row) throw new ConnectError("expired");
   const t = await requestTokens({ grant_type: "authorization_code", redirect_uri: callback(), code, code_verifier: row.verifier as string });
   const shop = await etsy().ownShop(t.access_token);
   if (!shop) throw new ConnectError("no-shop");
 
   const max = PLANS[user.plan].shops;
-  const others = db.prepare("select count(*) n from connected_shops where user_id = ? and shop_id <> ?").get(user.id, shop.id)!.n as number;
+  const others = (await db.get("select count(*) n from connected_shops where user_id = ? and shop_id <> ?", user.id, shop.id))!.n as number;
   if (others >= max) throw new ConnectError("limit");
 
   const o = owner(user.id, shop.id);
-  db.prepare("insert or replace into connected_shops values (?, ?, ?, ?, ?, ?, 0, ?)")
-    .run(user.id, shop.id, shop.name, seal(t.access_token, o), seal(t.refresh_token, o), now() + t.expires_in, now());
+  await db.run("insert or replace into connected_shops values (?, ?, ?, ?, ?, ?, 0, ?)",
+    user.id, shop.id, shop.name, seal(t.access_token, o), seal(t.refresh_token, o), now() + t.expires_in, now());
   return shop.name;
 }
 
 // Etsy issues a new refresh token each time, so two refreshes at once could strand the shop.
 const refreshing = new Map<string, Promise<string>>();
 
-async function accessToken(db: DatabaseSync, userId: number, shopId: number, force = false): Promise<string> {
-  const row = db.prepare("select * from connected_shops where user_id = ? and shop_id = ?").get(userId, shopId);
+async function accessToken(db: Db, userId: number, shopId: number, force = false): Promise<string> {
+  const row = await db.get("select * from connected_shops where user_id = ? and shop_id = ?", userId, shopId);
   if (!row) throw new UserError("That shop is not connected.");
   if (row.needs_reconnect) throw new ReconnectError();
   const o = owner(userId, shopId);
-  const flag = () => db.prepare("update connected_shops set needs_reconnect = 1 where user_id = ? and shop_id = ?").run(userId, shopId);
+  const flag = () => db.run("update connected_shops set needs_reconnect = 1 where user_id = ? and shop_id = ?", userId, shopId);
   let access: string, refresh: string;
   try {
     access = unseal(row.access_token as string, o);
     refresh = unseal(row.refresh_token as string, o);
   } catch {
-    flag(); // TOKEN_KEY changed
+    await flag(); // TOKEN_KEY changed
     throw new ReconnectError();
   }
   if (!force && (row.expires_at as number) > now() + 120) return access;
@@ -120,11 +120,16 @@ async function accessToken(db: DatabaseSync, userId: number, shopId: number, for
   const job = (async () => {
     try {
       const t = await requestTokens({ grant_type: "refresh_token", refresh_token: refresh });
-      db.prepare("update connected_shops set access_token = ?, refresh_token = ?, expires_at = ? where user_id = ? and shop_id = ?")
-        .run(seal(t.access_token, o), seal(t.refresh_token, o), now() + t.expires_in, userId, shopId);
+      await db.run("update connected_shops set access_token = ?, refresh_token = ?, expires_at = ? where user_id = ? and shop_id = ?",
+        seal(t.access_token, o), seal(t.refresh_token, o), now() + t.expires_in, userId, shopId);
       return t.access_token;
     } catch (e) {
-      if (e instanceof ReconnectError) flag();
+      if (e instanceof ReconnectError) {
+        // Another server may have refreshed first, which makes our copy of the refresh token stale.
+        const latest = await db.get("select access_token, refresh_token from connected_shops where user_id = ? and shop_id = ?", userId, shopId);
+        if (latest && latest.refresh_token !== row.refresh_token) return unseal(latest.access_token as string, o);
+        await flag();
+      }
       throw e;
     } finally {
       refreshing.delete(o);
@@ -134,7 +139,7 @@ async function accessToken(db: DatabaseSync, userId: number, shopId: number, for
   return job;
 }
 
-export async function ownShopListings(db: DatabaseSync, userId: number, shopId: number, state: ListingState) {
+export async function ownShopListings(db: Db, userId: number, shopId: number, state: ListingState) {
   const load = async (token: string) => {
     const shop = await etsy().ownShop(token);
     if (!shop || shop.id !== shopId) throw new ReconnectError();
@@ -151,9 +156,9 @@ export async function ownShopListings(db: DatabaseSync, userId: number, shopId: 
 
 export type ConnectedShop = { id: number; name: string; needsReconnect: boolean; connectedAt: number };
 
-export const listShops = (db: DatabaseSync, userId: number): ConnectedShop[] =>
-  db.prepare("select shop_id, name, needs_reconnect, connected_at from connected_shops where user_id = ? order by name").all(userId)
+export const listShops = async (db: Db, userId: number): Promise<ConnectedShop[]> =>
+  (await db.all("select shop_id, name, needs_reconnect, connected_at from connected_shops where user_id = ? order by name", userId))
     .map((r) => ({ id: r.shop_id as number, name: r.name as string, needsReconnect: Boolean(r.needs_reconnect), connectedAt: r.connected_at as number }));
 
-export const removeShop = (db: DatabaseSync, userId: number, shopId: number) =>
-  db.prepare("delete from connected_shops where user_id = ? and shop_id = ?").run(userId, shopId);
+export const removeShop = (db: Db, userId: number, shopId: number) =>
+  db.run("delete from connected_shops where user_id = ? and shop_id = ?", userId, shopId);

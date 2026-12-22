@@ -12,6 +12,8 @@ import { logout } from "../actions.ts";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
   const { limits, name } = PLANS[user.plan];
+  const tools = Object.keys(limits) as Tool[];
+  const used = await Promise.all(tools.map((t) => usedToday(db(), user.id, t)));
   return (
     <div className="shell">
       <aside className="side">
@@ -19,7 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <Nav />
         <section className="allow" aria-label="Used today">
           <strong>Used today, {name} plan</strong>
-          {(Object.keys(limits) as Tool[]).map((t) => <div key={t}><span>{TOOL_LABEL[t]}</span><span>{usedToday(db(), user.id, t)} of {limits[t]}</span></div>)}
+          {tools.map((t, i) => <div key={t}><span>{TOOL_LABEL[t]}</span><span>{used[i]} of {limits[t]}</span></div>)}
         </section>
         <div className="account"><Link href="/app/account">{user.email}</Link><form action={logout}><button className="btn quiet small">Log out</button></form></div>
       </aside>

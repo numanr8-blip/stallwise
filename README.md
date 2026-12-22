@@ -19,9 +19,21 @@ With no keys it runs on invented data, labelled as sample data everywhere it app
 | the two above, plus `APP_URL` and `TOKEN_KEY` | Sellers connecting their own shop |
 | `ANTHROPIC_API_KEY` | The listing writer |
 
-Tests: `npm test`. Types: `npm run typecheck`.
+Tests: `npm test`. Set `TEST_DATABASE_URL` to a throwaway libSQL server to run them against that, with
+`--test-concurrency=1`. It is wiped. Types: `npm run typecheck`.
 
-## Put it online
+## Put it online for free (Vercel and Turso)
+
+For personal, non-commercial use, which is what Vercel's free plan allows.
+
+1. Create a free database at https://app.turso.tech and copy its URL (`libsql://...`) and a token.
+2. At https://vercel.com/new import this repository. Under Environment Variables add `TURSO_DATABASE_URL`,
+   `TURSO_AUTH_TOKEN` and `SIGNUP_CODE` (a long password you make up), then deploy.
+3. Open the address Vercel gives you and create your account with that code.
+
+The tables are created on first use. Accounts made with a signup code get the Pro limits.
+
+## Put it online on a paid server (Render)
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/numanr8-blip/stallwise)
 
@@ -39,15 +51,15 @@ Environment page in Render and enter it when you create your account. Add API ke
 - `lib/usage.ts`: daily limits per plan
 - `app/actions.ts`: every server action
 
-Data is in one SQLite file, so host it on a server with a persistent disk.
-Serverless hosts such as Vercel need `lib/db.ts` moved to Postgres first.
+Data is in one SQLite file by default. With `TURSO_DATABASE_URL` set it is in a hosted Turso database instead,
+which hosts that keep no files, such as Vercel, need. `lib/db.ts` handles both.
 
 ## Connecting shops
 
 The app asks Etsy for `shops_r` and `listings_r` only, so it can read a shop and its unpublished listings
 and can change nothing. Register `APP_URL/etsy/callback` exactly on the Etsy app page; Etsy requires https.
 Sign-ins are encrypted with `TOKEN_KEY` and deleted when a seller disconnects. Etsy ends a sign-in after
-90 days without use, and the seller then has to connect again. Token refresh assumes a single server process.
+90 days without use, and the seller then has to connect again. If two servers refresh at once, the loser uses the winner's token.
 
 ## Before launch: Etsy's API terms
 

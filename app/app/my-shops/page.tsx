@@ -19,7 +19,7 @@ const RESULT: Record<string, { ok?: boolean; text: string }> = {
 export default async function Page({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const user = await requireUser();
   const { result = "" } = await searchParams;
-  const shops = listShops(db(), user.id);
+  const shops = await listShops(db(), user.id);
   const notice = Object.hasOwn(RESULT, result) ? RESULT[result] : undefined;
   const ready = connectionReady();
   return (

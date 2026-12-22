@@ -5,11 +5,11 @@ import { db } from "../../../lib/db.ts";
 import { removeKeyword } from "../../actions.ts";
 
 export const metadata = { title: "Saved keywords" };
-type Row = { keyword: string; demand: number | null; difficulty: number; opportunity: number | null; total: number; live: number; saved_at: number };
+type Saved = { keyword: string; demand: number | null; difficulty: number; opportunity: number | null; total: number; live: number; saved_at: number };
 
 export default async function Page() {
   const user = await requireUser();
-  const rows = db().prepare("select * from saved_keywords where user_id = ? order by opportunity desc").all(user.id) as Row[];
+  const rows = (await db().all("select * from saved_keywords where user_id = ? order by opportunity desc", user.id)) as Saved[];
   return (
     <>
       <header><h1>Saved keywords</h1><p className="lede">Best opportunity first. Scores are from the day you saved them.</p></header>
