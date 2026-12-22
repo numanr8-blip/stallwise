@@ -8,6 +8,9 @@ const SCHEMA = `
     plan text not null default 'free', created_at integer not null);
   create table if not exists sessions (
     token_hash text primary key, user_id integer not null references users(id) on delete cascade, expires_at integer not null);
+  create table if not exists acceptances (
+    user_id integer not null references users(id) on delete cascade, version text not null, accepted_at integer not null,
+    primary key (user_id, version));
   create table if not exists login_failures (email text not null, at integer not null);
   create index if not exists login_failures_email on login_failures(email, at);
   create table if not exists usage (

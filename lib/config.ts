@@ -5,6 +5,10 @@ export const APP_NAME = "Stallwise";
 export const ETSY_NOTICE =
   "The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.";
 
+// Change this date whenever the terms or privacy policy change in substance.
+// Everyone is then asked to accept again before they carry on.
+export const TERMS_VERSION = "2026-12-22";
+
 export type Tool = "keywords" | "listing" | "shop" | "optimize";
 export type PlanId = "free" | "basic" | "standard" | "pro";
 

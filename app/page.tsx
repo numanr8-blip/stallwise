@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Footer } from "../components/footer.tsx";
 import { SampleTag, Scores } from "../components/ui.tsx";
 import { currentUser } from "../lib/auth.ts";
-import { APP_NAME, ETSY_NOTICE } from "../lib/config.ts";
+import { APP_NAME } from "../lib/config.ts";
 import { SampleSource } from "../lib/sample.ts";
 import { keywordReport } from "../lib/scoring.ts";
 
@@ -14,7 +15,8 @@ const FEATURES = [
   ["Saved keywords", "Keep a shortlist with its scores while you decide what to make."],
 ] as const;
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
   const user = await currentUser();
   const keyword = "walnut watch stand";
   const example = keywordReport(keyword, await new SampleSource().search(keyword));
@@ -26,6 +28,7 @@ export default async function Home() {
           {user ? <Link className="btn small" href="/app/keywords">Open the app</Link>
             : <><Link className="btn small quiet" href="/login">Log in</Link><Link className="btn small" href="/signup">Create account</Link></>}
         </header>
+        {deleted && <p className="banner" role="status">Your account and its data have been deleted.</p>}
         <main className="hero">
           <div>
             <h1>Know what to list before you make it</h1>
@@ -49,7 +52,7 @@ export default async function Home() {
           <p>Etsy does not publish search volume. Demand here is an estimate, based on the views and favourites that ranking listings collect each day.</p>
           <p>Every report shows how many listings it sampled, so you can judge how far to trust it.</p>
         </section>
-        <footer>{ETSY_NOTICE}</footer>
+        <Footer />
       </div>
     </>
   );

@@ -86,6 +86,9 @@ td .fix { display: block; color: var(--muted); font-size: .87rem; } td:first-chi
 .A, .B { --c: var(--good); } .C { --c: var(--mid); } .D, .F { --c: var(--bad); }
 .prose { white-space: pre-wrap; margin-top: 8px; }
 .total { font: 750 2.6rem var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.legal { max-width: 720px; margin: 0 auto; padding: 24px 24px 56px; } .legal h2 { margin: 36px 0 10px; } .legal p { margin: 0 0 14px; } .legal ul { margin: 0 0 14px; padding-left: 22px; } .legal li { margin-bottom: 6px; }
+.legal .hint { margin: 8px 0 24px; } .legal .banner { margin: 20px 0; } mark { background: var(--marigold); padding: 0 4px; } footer nav { display: flex; gap: 18px; margin-top: 10px; }
+.btn.danger { background: var(--bad); } .btn.danger:hover { background: #8c222b; }
 .auth { max-width: 420px; margin: 56px auto; padding: 0 20px; display: grid; gap: 24px; }
 
 @media (max-width: 860px) {

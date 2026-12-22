@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { endSession, requireUser, startSession } from "../lib/auth.ts";
+import { acceptTerms, deleteAccount } from "../lib/accounts.ts";
+import { currentUser, endSession, requireUser, startSession } from "../lib/auth.ts";
 import { PLANS } from "../lib/config.ts";
 import { db } from "../lib/db.ts";
 import { LISTING_STATES } from "../lib/etsy.ts";
@@ -40,9 +41,11 @@ export async function signup(_: State<null>, f: FormData): Promise<State<null>> 
   const password = text(f, "password", 500);
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Enter a valid email address." };
   if (password.length < 10) return { error: "Use a password of at least 10 characters." };
+  if (f.get("agree") !== "on") return { error: "Tick the box to accept the terms and privacy policy." };
   const added = db().prepare("insert into users (email, password, created_at) values (?, ?, ?) on conflict (email) do nothing")
     .run(email, await hashPassword(password), now());
   if (!added.changes) return { error: "That email already has an account. Log in instead." };
+  acceptTerms(db(), Number(added.lastInsertRowid));
   await startSession(Number(added.lastInsertRowid));
   redirect("/app/keywords");
 }
@@ -69,6 +72,23 @@ export async function login(_: State<null>, f: FormData): Promise<State<null>> {
 export async function logout() {
   await endSession();
   redirect("/");
+}
+
+export async function accept(f: FormData) {
+  const user = (await currentUser()) ?? redirect("/login");
+  if (f.get("agree") !== "on") redirect("/accept");
+  acceptTerms(db(), user.id);
+  redirect("/app");
+}
+
+// Uses currentUser, so people who decline new terms can still delete their account.
+export async function removeAccount(_: State<null>, f: FormData): Promise<State<null>> {
+  const user = (await currentUser()) ?? redirect("/login");
+  const row = db().prepare("select password from users where id = ?").get(user.id)!;
+  if (!(await checkPassword(text(f, "password", 500), row.password as string))) return { error: "That password is wrong. Nothing was deleted." };
+  deleteAccount(db(), user.id);
+  await endSession();
+  redirect("/?deleted=1");
 }
 
 // --- Tools ---

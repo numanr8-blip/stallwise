@@ -9,6 +9,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <label>Email<input name="email" type="email" autoComplete="email" required /></label>
       <label>Password<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} minLength={isNew ? 10 : undefined} required />
         {isNew && <small>At least 10 characters.</small>}</label>
+      {isNew && <label className="check"><input name="agree" type="checkbox" required />
+        <span>I am 18 or older and accept the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy policy</a>.</span></label>}
     </ToolForm>
   );
 }

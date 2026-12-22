@@ -52,8 +52,21 @@ Read https://www.etsy.com/legal/api in full. The points that shape this product:
 - Items 15 and 16 restrict marketing messages and order messages to Etsy members, so buyer email and
   follow-up features are left out.
 - Listing content may be shown for at most 6 hours. The cache here lasts 1 hour. Saved keywords keep scores only.
-- You need user terms with Etsy's warranty disclaimer, a privacy policy and a monitored support email.
-  None of these are written yet.
+- The terms and privacy policy are drafts. Have a lawyer check them. See "Legal pages" below.
+- If Etsy member data is exposed, or you suspect it was, tell dpo@etsy.com and the affected sellers
+  promptly, and within 24 hours of finding out.
+- Give Etsy and connected sellers at least 30 days' notice before shutting the app down.
+
+## Legal pages
+
+`app/terms` and `app/privacy` describe what this code does today. Set `OPERATOR_NAME`, `SUPPORT_EMAIL` and
+`GOVERNING_LAW` to remove the draft warning. Signup needs a ticked box and records which version was
+accepted. When a page changes in substance, change `TERMS_VERSION` in `lib/config.ts` and everyone is asked again.
+Update the privacy policy in the same change as anything that stores or sends new data.
+
+Ask the lawyer about: liability wording for your customers' countries, consumer cancellation rights once
+you charge, whether you need an EU or UK representative, transfers of data between countries, naming your
+hosting provider and its backup period, and a data processing agreement with sellers.
 
 ## Not built yet
 

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { hasAccepted } from "./accounts.ts";
 import type { PlanId } from "./config.ts";
 import { db } from "./db.ts";
 
@@ -37,5 +38,7 @@ export async function currentUser(): Promise<User | null> {
 }
 
 export async function requireUser(): Promise<User> {
-  return (await currentUser()) ?? redirect("/login");
+  const user = (await currentUser()) ?? redirect("/login");
+  if (!hasAccepted(db(), user.id)) redirect("/accept");
+  return user;
 }
