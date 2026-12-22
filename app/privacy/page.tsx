@@ -12,6 +12,7 @@ const HELD: [string, string, string][] = [
   ["Which terms you accepted, and when", "To show that you agreed", "Until you delete your account"],
   ["How many times you use each tool each day", "To apply plan limits", "Until you delete your account"],
   ["Keywords you save, with their scores", "To show your list", "Until you remove them or delete your account"],
+  ["Results from the AI tools, which can include short quotes from reviews you paste", "So you can open them again", "Until you delete them, 50 newer ones replace them, or you delete your account"],
   ["Connected shop: its name, number and encrypted Etsy access keys", "To read your shop when you ask", "Until you disconnect it or delete your account"],
 ];
 
@@ -32,6 +33,7 @@ export default function Page() {
       <ul>
         <li><strong>Your connected shop&rsquo;s listings</strong>, including drafts. We read them from Etsy when you press Grade, show you the result, and do not save them.</li>
         <li><strong>Drafts you paste into the grader</strong> and <strong>notes you give the listing writer</strong>. We do not save them or the text produced.</li>
+        <li><strong>What you enter in the other AI tools</strong>, such as reviews or a listing. We save the result, titled with the start of your first answer, but not the rest of what you entered.</li>
       </ul>
 
       <h2>Your Etsy connection</h2>
@@ -40,7 +42,7 @@ export default function Page() {
       <h2>Who else receives information</h2>
       <ul>
         <li><strong>Etsy</strong> receives the keywords, listing numbers and shop names you look up. When you connect a shop, it also knows that you use {APP_NAME}.</li>
-        <li><strong>Anthropic</strong> receives your notes and keyword when you use the listing writer, so its AI model can write the text. We do not send your name or email address. Leave personal details out of your notes. Anthropic may keep requests for a limited time under its own policies.</li>
+        <li><strong>Anthropic</strong> receives what you enter in the listing writer and the other AI tools, so its AI model can write the answer. We do not send your name or email address. Leave personal details out, including buyers&rsquo; names in reviews. Anthropic may keep requests for a limited time under its own policies.</li>
         <li><strong>Our hosting provider</strong> stores the database and runs the server for us.</li>
         <li><strong>Authorities</strong>, if the law requires it.</li>
       </ul>
@@ -55,7 +57,7 @@ export default function Page() {
       <h2>Your choices and rights</h2>
       <ul>
         <li><strong>Disconnect a shop</strong> on the My shops page. Its access keys are deleted at once.</li>
-        <li><strong>Delete your account</strong> on the Account page. Your account, saved keywords, usage counts and shop connections are deleted from our live database at once. Copies in backups last until those backups are replaced.</li>
+        <li><strong>Delete your account</strong> on the Account page. Your account, saved keywords, AI results, usage counts and shop connections are deleted from our live database at once. Copies in backups last until those backups are replaced.</li>
         <li><strong>Ask us</strong> for a copy of your information, a correction, or to stop using it. Depending on where you live, these may be legal rights. You can also complain to your data protection authority.</li>
       </ul>
 

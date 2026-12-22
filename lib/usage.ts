@@ -17,7 +17,7 @@ export async function metered<T>(db: Db, user: { id: number; plan: PlanId }, too
   const took = await db.run(
     `insert into usage (user_id, tool, day, n) values (?, ?, ?, 1)
      on conflict (user_id, tool, day) do update set n = n + 1 where n < ?`, user.id, tool, day, limit);
-  if (!took) throw new UserError(`You have used all ${limit} ${TOOL_LABEL[tool].toLowerCase()} for today. The count resets at midnight UTC.`);
+  if (!took) throw new UserError(`You have used all ${limit} ${TOOL_LABEL[tool].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} for today. The count resets at midnight UTC.`);
   try {
     return await work();
   } catch (e) {

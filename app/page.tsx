@@ -15,6 +15,10 @@ const FEATURES = [
   ["Bulk keywords", "Paste a long list to remove repeats, spot phrases too long for a tag, and score the rest."],
   ["Shop name ideas", "Get names in the format Etsy accepts, built from what you sell and a style you choose."],
   ["Shop privacy policy", "Answer a few questions and get a draft policy for your own shop."],
+  ["Niche and product ideas", "Describe your skills and get narrow niches or specific products, each with risks to check."],
+  ["AI listing audit", "See your listing as a buyer would, with the unclear parts pointed out and rewritten."],
+  ["Review insights", "Paste reviews to see what buyers praise, what bothers them and what to change."],
+  ["Brand builder", "Get a tagline, colours, shop story and writing style that belong together."],
   ["Saved keywords", "Keep a shortlist with its scores while you decide what to make."],
 ] as const;
 
@@ -46,7 +50,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         </main>
       </div>
       <section className="features"><div className="wrap">
-        <h2>Nine tools for the decisions you make each week</h2>
+        <h2>Tools for the decisions you make each week</h2>
         <dl>{FEATURES.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
       </div></section>
       <div className="wrap">

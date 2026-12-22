@@ -41,6 +41,10 @@ const SCHEMA = `
     user_id integer not null references users(id) on delete cascade, shop_id integer not null, name text not null,
     access_token text not null, refresh_token text not null, expires_at integer not null,
     needs_reconnect integer not null default 0, connected_at integer not null, primary key (user_id, shop_id));
+  create table if not exists ai_results (
+    id integer primary key, user_id integer not null references users(id) on delete cascade, kind text not null,
+    title text not null, blocks text not null, created_at integer not null);
+  create index if not exists ai_results_user on ai_results(user_id, id);
   create table if not exists cache (key text primary key, value text not null, expires_at integer not null);
 `;
 

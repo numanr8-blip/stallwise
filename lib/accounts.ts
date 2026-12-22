@@ -16,6 +16,7 @@ export async function deleteAccount(db: Db, userId: number) {
     ["delete from acceptances where user_id = ?", userId],
     ["delete from usage where user_id = ?", userId],
     ["delete from saved_keywords where user_id = ?", userId],
+    ["delete from ai_results where user_id = ?", userId],
     ["delete from oauth_states where user_id = ?", userId],
     ["delete from connected_shops where user_id = ?", userId],
     ["delete from users where id = ?", userId],

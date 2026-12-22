@@ -1,13 +1,17 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isAiKind, type Block } from "../lib/ai-forms.ts";
+import { readAiInput, runAi } from "../lib/ai-tools.ts";
 import { acceptTerms, deleteAccount } from "../lib/accounts.ts";
 import { currentUser, endSession, requireUser, signupAllowed, startSession } from "../lib/auth.ts";
+import { aiReady } from "../lib/claude.ts";
 import { cleanKeywords, SCORE_BATCH } from "../lib/bulk.ts";
 import { PLANS } from "../lib/config.ts";
 import { db } from "../lib/db.ts";
 import { LISTING_STATES } from "../lib/etsy.ts";
 import { gradeListing, type Grade } from "../lib/grade.ts";
+import { removeResult, saveResult } from "../lib/history.ts";
 import { cached, market } from "../lib/market.ts";
 import { checkPassword, hashPassword } from "../lib/password.ts";
 import { keywordReport, type KeywordReport } from "../lib/scoring.ts";
@@ -16,7 +20,7 @@ import { beginConnection, connectionReady, ownShopListings, removeShop } from ".
 import { listingId, normaliseKeyword, shopName, splitTags } from "../lib/tags.ts";
 import { UserError } from "../lib/types.ts";
 import { metered } from "../lib/usage.ts";
-import { writeListing, writerReady, type Written } from "../lib/writer.ts";
+import { writeListing, type Written } from "../lib/writer.ts";
 
 export type State<T> = { data?: T; error?: string };
 
@@ -227,7 +231,7 @@ export async function gradeMyShop(_: State<ShopReport>, f: FormData): Promise<St
 export async function writeWithAi(_: State<Written & { grade: Grade }>, f: FormData): Promise<State<Written & { grade: Grade }>> {
   const user = await requireUser();
   return run(async () => {
-    if (!writerReady()) throw new UserError("The AI writer needs a Claude API key. Add ANTHROPIC_API_KEY on the server.");
+    if (!aiReady()) throw new UserError("The AI writer needs a Claude API key. Add ANTHROPIC_API_KEY on the server.");
     const keyword = readKeyword(f);
     const product = text(f, "product", 6000).trim();
     if (product.length < 40) throw new UserError("Describe the item in a sentence or two: what it is, material, size, who it is for.");
@@ -238,4 +242,25 @@ export async function writeWithAi(_: State<Written & { grade: Grade }>, f: FormD
     });
     return { ...written, grade: gradeListing({ ...written, images: null, hasVideo: null }) };
   });
+}
+
+export type AiResult = { blocks: Block[]; saved: boolean };
+
+export async function runAiTool(_: State<AiResult>, f: FormData): Promise<State<AiResult>> {
+  const user = await requireUser();
+  return run(async () => {
+    const kind = text(f, "kind");
+    if (!isAiKind(kind)) throw new UserError("That tool does not exist.");
+    const input = readAiInput(kind, (name) => String(f.get(name) ?? ""));
+    const blocks = await metered(db(), user, "ideas", () => runAi(kind, input));
+    // The run is already paid for, so a failed save must not hide the result.
+    const saved = await saveResult(db(), user.id, kind, input, blocks).then(() => true, (e) => { console.error(e); return false; });
+    return { blocks, saved };
+  });
+}
+
+export async function removeAiResult(f: FormData) {
+  const user = await requireUser();
+  await removeResult(db(), user.id, Number(text(f, "id")) || 0);
+  revalidatePath("/app/history");
 }

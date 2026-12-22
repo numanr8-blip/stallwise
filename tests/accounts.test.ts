@@ -26,7 +26,7 @@ test("deleting an account removes that user's rows from every table and nobody e
   for (const id of [1, 2]) {
     await acceptTerms(db, id);
     await db.batch([[`insert into sessions values ('s${id}',${id},0)`], [`insert into usage values (${id},'shop','d',1)`],
-      [`insert into saved_keywords values (${id},'k',1,1,1,1,0,0)`], [`insert into oauth_states values ('o${id}',${id},'v',0)`],
+      [`insert into saved_keywords values (${id},'k',1,1,1,1,0,0)`], [`insert into ai_results (user_id, kind, title, blocks, created_at) values (${id},'niches','t','[]',0)`], [`insert into oauth_states values ('o${id}',${id},'v',0)`],
       [`insert into connected_shops values (${id},5,'n','a','r',0,0,0)`], [`insert into login_failures select email, 0 from users where id = ${id}`]]);
   }
   await deleteAccount(db, 1);

@@ -25,7 +25,7 @@ export default function Page() {
       <p>The profit calculator uses the rates you enter. Check them against Etsy&rsquo;s current fees. It is not tax or financial advice.</p>
 
       <h2>Text written by AI</h2>
-      <p>The listing writer uses an AI model, which can make mistakes. Check every statement before you publish it. You are responsible for your listings, including that they are accurate, respect other people&rsquo;s trademarks and copyright, and follow Etsy&rsquo;s rules. Between you and us, your notes and the text produced from them are yours to use. Other people may receive similar text.</p>
+      <p>The listing writer and the other AI tools use an AI model, which can make mistakes. Their ideas are suggestions, not market data or legal advice. Check every statement before you publish it. You are responsible for your listings, including that they are accurate, respect other people&rsquo;s trademarks and copyright, and follow Etsy&rsquo;s rules. Between you and us, what you enter and the text produced from them are yours to use. Other people may receive similar text.</p>
 
       <h2>What you may not do</h2>
       <ul>

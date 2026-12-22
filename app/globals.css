@@ -49,8 +49,8 @@ footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--m
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: calc(100vh - 26px); }
 .side { background: #fff; border-right: 1px solid var(--line); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
 .side .brand { padding: 0 10px 14px; }
-.side nav { display: grid; gap: 2px; }
-.side nav a { padding: 10px; border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 550; }
+.side nav, .side nav div { display: grid; gap: 2px; } .side nav { gap: 14px; } .side nav div { align-content: start; } .side nav h2 { font: 600 .82rem var(--body); letter-spacing: 0; color: var(--muted); padding: 0 10px; } .menu { display: none; }
+.side nav a { padding: 7px 10px; border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 550; }
 .side nav a:hover { background: var(--bg); } .side nav a[aria-current] { background: var(--marigold-soft); color: var(--plum-deep); }
 .allow { margin-top: 24px; padding: 14px 10px 0; border-top: 1px solid var(--line); font-size: .88rem; display: grid; gap: 6px; }
 .allow div { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -83,6 +83,9 @@ td .fix { display: block; color: var(--muted); font-size: .87rem; } td:first-chi
 .pill { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: #fff; font: 700 .95rem var(--display); background: var(--c); }
 .parts { list-style: none; margin: 24px 0 0; padding: 0; } .parts > li { border-top: 1px solid var(--line); padding: 14px 0; display: grid; gap: 6px; }
 .parts .bar { display: flex; justify-content: space-between; } .parts ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.parts .block { gap: 12px; padding: 18px 0; } .swatches { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; } .parts .swatches { padding: 0; }
+.swatches li { display: flex; gap: 12px; align-items: center; } .swatches i { width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--line); flex: none; }
+summary { cursor: pointer; } details .card { padding: 0; border: 0; }
 .A, .B { --c: var(--good); } .C { --c: var(--mid); } .D, .F { --c: var(--bad); }
 .prose { white-space: pre-wrap; margin-top: 8px; }
 .total { font: 750 2.6rem var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
@@ -94,7 +97,7 @@ td .fix { display: block; color: var(--muted); font-size: .87rem; } td:first-chi
 @media (max-width: 860px) {
   .hero, .two, .features dl { grid-template-columns: minmax(0, 1fr); } .hero { padding: 44px 0; gap: 36px; }
   .shell { grid-template-columns: minmax(0, 1fr); } .side { border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 12px; min-width: 0; }
-  .side nav { display: flex; flex-wrap: wrap; } .allow { display: none; }
+  .menu { display: inline-flex; justify-self: start; align-self: start; } .side nav { display: none; margin-top: 12px; } .side nav[data-open] { display: grid; grid-template-columns: 1fr 1fr; } .side nav a { padding: 11px 10px; } .allow { display: none; }
   .account { grid-template-columns: 1fr auto; align-items: center; margin-top: 8px; }
   .main { padding: 24px 18px 48px; } .card { padding: 18px; } .meter { grid-template-columns: 6rem 1fr 5.4rem; gap: 10px; }
 }

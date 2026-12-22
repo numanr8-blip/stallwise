@@ -17,7 +17,7 @@ With no keys it runs on invented data, labelled as sample data everywhere it app
 | --- | --- |
 | `ETSY_KEYSTRING`, `ETSY_SHARED_SECRET` | Real keyword, listing and shop data |
 | the two above, plus `APP_URL` and `TOKEN_KEY` | Sellers connecting their own shop |
-| `ANTHROPIC_API_KEY` | The listing writer |
+| `ANTHROPIC_API_KEY` | The listing writer, niche and product ideas, brand builder, listing audit and review insights |
 
 Tests: `npm test`. Set `TEST_DATABASE_URL` to a throwaway libSQL server to run them against that, with
 `--test-concurrency=1`. It is wiped. Types: `npm run typecheck`.
@@ -49,7 +49,9 @@ Environment page in Render and enter it when you create your account. Add API ke
 - `lib/bulk.ts`, `lib/names.ts`, `lib/policy.ts`: bulk clean-up, shop names and shop policy, all run in the browser
 - `lib/etsy.ts`: Etsy client (4 requests a second, retries short rate-limit waits)
 - `lib/shops.ts`: connecting a seller's shop, encrypted tokens, refresh
-- `lib/writer.ts`: Claude prompt and output checks
+- `lib/claude.ts`: the one place that calls Claude
+- `lib/writer.ts`: the listing writer prompt and output checks
+- `lib/ai-forms.ts`, `lib/ai-tools.ts`, `lib/history.ts`: the other AI tools (form, prompt and result) and their saved results
 - `lib/usage.ts`: daily limits per plan
 - `app/actions.ts`: every server action
 
@@ -93,4 +95,4 @@ hosting provider and its backup period, and a data processing agreement with sel
 ## Not built yet
 
 Revenue analytics (needs the extra `transactions_r` permission, so sellers would reconnect), payments, password reset and email verification,
-niche and product ideas, brand and logo tools, review insights.
+logo and banner images, step-by-step product guides.
