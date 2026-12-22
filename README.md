@@ -31,6 +31,7 @@ For personal, non-commercial use, which is what Vercel's free plan allows.
    `TURSO_AUTH_TOKEN` and `SIGNUP_CODE` (a long password you make up), then deploy.
 3. Open the address Vercel gives you and create your account with that code.
 
+`vercel.json` runs the app in Mumbai (`bom1`). If your database is elsewhere, change it to the nearest Vercel region.
 The tables are created on first use. Accounts made with a signup code get the Pro limits.
 
 ## Put it online on a paid server (Render)
